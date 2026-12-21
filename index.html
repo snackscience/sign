@@ -291,6 +291,13 @@
   .filter button.on{background:#fff;color:var(--ink);box-shadow:var(--sh-sm)}
   .table-top{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:22px;flex-wrap:wrap}
   .table-top + .tablewrap{margin-top:10px}
+  .sort-box{display:flex;align-items:center;gap:8px;margin:0;font-size:13px;font-weight:700;color:var(--ink2);flex-wrap:wrap}
+  .sort-box select{margin:0}
+  @media (max-width:640px){.sort-box .muted{display:none}}
+  .countdown{margin-top:14px;font-size:14px;color:var(--sub)}
+  .countdown b{color:var(--mint);font-size:16px}
+  .cd-bar{height:6px;border-radius:999px;background:var(--soft2);overflow:hidden;margin:10px auto 0;max-width:240px}
+  .cd-bar i{display:block;height:100%;width:100%;background:var(--mint);transition:width 1s linear}
 
   /* 비밀번호 보기 */
   .pw-wrap{position:relative;margin-top:7px}
@@ -538,7 +545,7 @@
     </div>
   </section>
 
-  <footer>SchoolKit · 학교에서 바로 쓰는 수업 도구 · snackscience@naver.com<br>ⓒ snackscience. All rights reserved. · v1.6</footer>
+  <footer>SchoolKit · 학교에서 바로 쓰는 수업 도구 · snackscience@naver.com<br>ⓒ snackscience. All rights reserved. · v1.7</footer>
 </div>
 
 <div id="printArea"></div>
@@ -803,7 +810,22 @@ async function openSign() {
   }
   renderSignForm();
 }
+let AGAIN_TIMER = null;
+function startAgainCountdown(sec) {
+  clearInterval(AGAIN_TIMER);
+  let left = sec;
+  requestAnimationFrame(() => { const bar = $('#cdBar'); if (bar) bar.style.width = ((left - 1) / sec * 100) + '%'; });
+  AGAIN_TIMER = setInterval(() => {
+    left--;
+    const num = $('#cdNum'), bar = $('#cdBar');
+    if (!num) { clearInterval(AGAIN_TIMER); return; }
+    num.textContent = left;
+    if (bar) bar.style.width = (Math.max(left - 1, 0) / sec * 100) + '%';
+    if (left <= 0) renderSignForm();
+  }, 1000);
+}
 function renderSignForm() {
+  clearInterval(AGAIN_TIMER);
   const m = SIGN_M, card = $('#signCard');
   if (m.status === 'closed') {
     card.innerHTML = `<div class="done"><span class="closed-badge">서명 마감</span>
@@ -852,8 +874,11 @@ async function submitSign(pad, mode, cached) {
     card.innerHTML = `<div class="done"><div class="check"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg></div>
       <h1>${esc(res.name)}님, 서명 완료!</h1>
       <p class="muted">${esc(m.title)}<br>${esc(res.time)}</p>
-      <button class="ghost" id="btnAgain" style="margin-top:22px">다른 분 서명하기 →</button></div>`;
+      <div class="countdown"><b id="cdNum">10</b>초 뒤 다음 분 서명 화면으로 넘어가요</div>
+      <div class="cd-bar"><i id="cdBar"></i></div>
+      <button class="ghost" id="btnAgain" style="margin-top:18px">지금 바로 다음 분 서명하기 →</button></div>`;
     $('#btnAgain').onclick = renderSignForm;
+    startAgainCountdown(10);
   } catch (e) {
     alertBox('저장하지 못했어요', errMsg(e));
   }
@@ -1350,18 +1375,46 @@ async function openDetail(id) {
   } catch (e) { closeDetail(); alertBox('불러오지 못했어요', errMsg(e)); }
 }
 // 명단이 있으면: 명단(가나다순) 전원 + 명단 밖 서명자를 뒤에
-function mergedRows() {
-  const m = CUR.meeting, rows = sortRows(CUR.rows), roster = m.roster || [];
-  if (!roster.length) return rows;
-  const by = {};
-  rows.forEach(r => (by[r.name] = by[r.name] || []).push(r));
-  const out = [];
-  sortKo(roster).forEach(n => {
-    if (by[n]) { by[n].forEach(r => out.push(r)); delete by[n]; }
-    else out.push({ name: n, values: {}, sig: '', time: '', missing: true });
+// 명단이 있으면: 명단 전원 + 명단 밖 서명자 / 정렬은 DSORT 기준
+const SORT_KEY = 'seomyeongsok_sort';
+let DSORT = (() => { try { return localStorage.getItem(SORT_KEY) || 'name'; } catch (e) { return 'name'; } })();
+function sortOptions(m) {
+  const opts = [['name', '이름 가나다순'], ['time', '서명한 순서 (빠른 순)'], ['time_desc', '서명한 순서 (최근 순)']];
+  if ((m.roster || []).length) opts.push(['roster', '명단 올린 순서']);
+  (m.fields || []).forEach(f => opts.push(['f:' + f.key, `${f.label} 순 (같으면 이름순)`]));
+  return opts;
+}
+function curSort(m) {
+  return sortOptions(m).some(o => o[0] === DSORT) ? DSORT : 'name';
+}
+function applySort(list, m) {
+  const key = curSort(m), ko = (a, b) => String(a || '').localeCompare(String(b || ''), 'ko');
+  const byName = (a, b) => ko(a.name, b.name) || ko(a.time, b.time);
+  const noTimeLast = (a, b) => (!a.time) - (!b.time);
+  const rIdx = {};
+  (m.roster || []).forEach((n, i) => { if (!(n in rIdx)) rIdx[n] = i; });
+  const cmp = {
+    name: byName,
+    time: (a, b) => noTimeLast(a, b) || ko(a.time, b.time) || byName(a, b),
+    time_desc: (a, b) => noTimeLast(a, b) || ko(b.time, a.time) || byName(a, b),
+    roster: (a, b) => ((a.name in rIdx ? rIdx[a.name] : 1e9) - (b.name in rIdx ? rIdx[b.name] : 1e9)) || byName(a, b)
+  }[key] || ((a, b) => {
+    const k = key.slice(2), va = (a.values || {})[k] || '', vb = (b.values || {})[k] || '';
+    return (!va) - (!vb) || ko(va, vb) || byName(a, b);
   });
-  sortRows([].concat(...Object.values(by))).forEach(r => out.push(Object.assign({}, r, { extra: true })));
-  return out;
+  return list.slice().sort(cmp);
+}
+function sortLabel(m) {
+  const k = curSort(m);
+  return (sortOptions(m).find(o => o[0] === k) || [, ''])[1];
+}
+function mergedRows() {
+  const m = CUR.meeting, rows = CUR.rows, roster = m.roster || [];
+  if (!roster.length) return applySort(rows, m);
+  const signed = new Set(rows.map(r => r.name)), rset = new Set(roster);
+  const out = rows.map(r => rset.has(r.name) ? r : Object.assign({}, r, { extra: true }));
+  roster.forEach(n => { if (!signed.has(n)) out.push({ name: n, values: {}, sig: '', time: '', missing: true }); });
+  return applySort(out, m);
 }
 let DFILTER = 'all';
 function renderDetail() {
@@ -1387,7 +1440,7 @@ function renderDetail() {
                  ${rows.length - inRoster > 0 ? `<div class="stat"><small>명단 외</small><b>${rows.length - inRoster}</b><span class="muted small"> 명</span></div>` : ''}`
               : `<div class="stat"><small>참석</small><b>${rows.length}</b><span class="muted small"> 명</span></div>`}
             <div class="stat"><small>상태</small><span class="badge ${m.status === 'closed' ? 'b-closed' : 'b-open'}" style="margin-top:4px">${m.status === 'closed' ? '마감' : '서명 중'}</span></div>
-            <div class="stat"><small>정렬</small><b style="font-size:15px">가나다순</b></div>
+            <div class="stat"><small>정렬</small><b style="font-size:15px">${esc(sortLabel(m).replace(/ \(.*\)$/, ''))}</b></div>
           </div>
         </div>
         <div class="row">
@@ -1401,13 +1454,18 @@ function renderDetail() {
           <button class="sm danger" id="dDel">회의 삭제</button>
         </div>
       </div>
-      ${roster.length ? `<div class="table-top"><div class="filter">
+      ${(rows.length || roster.length) ? `<div class="table-top">
+        ${roster.length ? `<div class="filter">
           <button data-f="all" class="${DFILTER === 'all' ? 'on' : ''}">전체 ${all.length}</button>
           <button data-f="done" class="${DFILTER === 'done' ? 'on' : ''}">서명 ${rows.length}</button>
-          <button data-f="miss" class="${DFILTER === 'miss' ? 'on' : ''}">미서명 ${missingN}</button></div></div>` : ''}
+          <button data-f="miss" class="${DFILTER === 'miss' ? 'on' : ''}">미서명 ${missingN}</button></div>` : '<span></span>'}
+        <label class="sort-box">정렬
+          <select id="dSort" class="mini-sel">${sortOptions(m).map(o => `<option value="${esc(o[0])}"${o[0] === curSort(m) ? ' selected' : ''}>${esc(o[1])}</option>`).join('')}</select>
+          <span class="muted small">화면·인쇄·엑셀에 함께 적용돼요</span>
+        </label></div>` : ''}
       ${(roster.length ? shown.length : rows.length) ? `<div class="tablewrap"><table>
         <thead><tr><th>번호</th>${fields.map(f => `<th>${esc(f.label)}</th>`).join('')}<th>이름</th><th>서명</th><th>제출 시각</th><th></th></tr></thead>
-        <tbody>${(roster.length ? shown : sortRows(rows)).map((r, i) => `<tr class="${r.missing ? 'missing' : ''}">
+        <tbody>${shown.map((r, i) => `<tr class="${r.missing ? 'missing' : ''}">
           <td class="num">${i + 1}</td>
           ${fields.map(f => `<td>${esc((r.values || {})[f.key] || '')}</td>`).join('')}
           <td><b>${esc(r.name)}</b>${r.missing ? '<span class="tag-mini t-miss">미서명</span>' : ''}${r.extra ? '<span class="tag-mini t-extra">명단 외</span>' : ''}</td>
@@ -1421,6 +1479,8 @@ function renderDetail() {
     </div>`;
   $('#dBack').onclick = () => { closeDetail(); loadList(); };
   $$('.filter button', box).forEach(b => b.onclick = () => { DFILTER = b.dataset.f; renderDetail(); });
+  const ds = $('#dSort', box);
+  if (ds) ds.onchange = () => { DSORT = ds.value; try { localStorage.setItem(SORT_KEY, DSORT); } catch (e) {} renderDetail(); };
   $('#dQR').onclick = () => showLinkModal(m, url);
   $('#dEdit').onclick = () => editMeetingInfo();
   $('#dDup').onclick = () => duplicateMeeting();
@@ -1519,7 +1579,7 @@ function printRoster() {
       <thead><tr><th>번호</th>${fields.map(f => `<th>${esc(f.label)}</th>`).join('')}<th>이름</th><th>서명</th></tr></thead>
       <tbody>${body}</tbody>
     </table>
-    <div class="p-foot">출력일 ${esc(today())} · SchoolKit 서명쏙</div>`;
+    <div class="p-foot">${esc(sortLabel(m))} · 출력일 ${esc(today())} · SchoolKit 서명쏙</div>`;
   setTimeout(() => window.print(), 200);
 }
 function downloadCsv() {
