@@ -357,11 +357,38 @@
     .p-table img{display:inline-block;height:34px;max-width:100%;object-fit:contain;vertical-align:middle}
     .p-table tr{page-break-inside:avoid}
     .p-foot{margin-top:8px;font-size:11px;text-align:right}
-    .p-qr{text-align:center;padding-top:30mm}
-    .p-qr h1{font-size:30px;margin:0 0 8px}
-    .p-qr p{font-size:16px;margin:0 0 20mm}
-    .p-qr img{width:110mm;height:110mm}
-    .p-qr .u{font-size:10px;margin-top:10mm;word-break:break-all}
+    /* QR 안내 포스터 (A4 한 장, 여백 없이) */
+    @page poster{size:A4;margin:0}
+    .poster{page:poster;width:210mm;height:296mm;overflow:hidden;position:relative;background:#fff;color:#0e1530;
+      -webkit-print-color-adjust:exact;print-color-adjust:exact;font-family:Pretendard,sans-serif;letter-spacing:-.01em}
+    .po-head{background:#1e2b58;color:#fff;padding:12mm 16mm 10mm;text-align:center;position:relative}
+    .po-head::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:3mm;background:#a8843a}
+    .po-label{display:inline-block;background:#a8843a;color:#fff;font-weight:800;font-size:15pt;letter-spacing:.3em;padding:2mm 7mm 2mm 8.5mm;border-radius:99px}
+    .po-title{font-size:26pt;font-weight:800;line-height:1.25;margin:5mm 0 2.5mm;word-break:keep-all}
+    .po-title.long{font-size:21pt}
+    .po-when{font-size:14pt;font-weight:600;opacity:.88}
+    .po-body{text-align:center;padding:8mm 16mm 0}
+    .po-qr{position:relative;display:inline-block;padding:5mm;border-radius:6mm;background:#fff;box-shadow:0 0 0 .6mm #e2e8f0}
+    .po-qr img{display:block;width:78mm;height:78mm}
+    .po-qr i{position:absolute;width:12mm;height:12mm;border:1.6mm solid #a8843a}
+    .po-qr i.a{top:-1.5mm;left:-1.5mm;border-right:0;border-bottom:0;border-radius:4mm 0 0 0}
+    .po-qr i.b{top:-1.5mm;right:-1.5mm;border-left:0;border-bottom:0;border-radius:0 4mm 0 0}
+    .po-qr i.c{bottom:-1.5mm;left:-1.5mm;border-right:0;border-top:0;border-radius:0 0 0 4mm}
+    .po-qr i.d{bottom:-1.5mm;right:-1.5mm;border-left:0;border-top:0;border-radius:0 0 4mm 0}
+    .po-cta{font-size:18pt;font-weight:800;margin:5mm 0 0;color:#1e2b58}
+    .po-cta span{color:#a8843a}
+    .po-steps{display:flex;gap:4mm;margin:5mm 0 0}
+    .po-step{flex:1;background:#eef1f8;border-radius:4mm;padding:4mm 3mm;text-align:center}
+    .po-step b{display:inline-flex;align-items:center;justify-content:center;width:8mm;height:8mm;border-radius:50%;background:#1e2b58;color:#fff;font-size:11pt;font-weight:800;margin-bottom:1.5mm}
+    .po-step div{font-size:11.5pt;font-weight:700;line-height:1.35;word-break:keep-all}
+    .po-privacy{margin:5mm 16mm 0;border:.5mm solid #d9cfb8;background:#faf7f0;border-radius:4mm;padding:4mm 6mm;text-align:left}
+    .po-privacy h3{margin:0 0 2mm;font-size:12pt;font-weight:800;color:#6b5220}
+    .po-privacy table{width:100%;border-collapse:collapse;font-size:9.5pt;line-height:1.5;table-layout:fixed}
+    .po-privacy th{width:30mm;padding-right:3mm!important;white-space:nowrap;text-align:left;vertical-align:top;color:#6b5220;font-weight:700;padding:.6mm 0;border:0;background:none}
+    .po-privacy td{padding:.6mm 0;border:0;color:#334155;word-break:keep-all}
+    .po-note{margin-top:2mm;font-size:9pt;color:#64748b;word-break:keep-all}
+    .po-foot{position:absolute;left:0;right:0;bottom:6mm;text-align:center;font-size:8.5pt;color:#94a3b8}
+    .po-foot .u{color:#64748b;font-weight:600;word-break:break-all}
   }
 </style>
 </head>
@@ -545,7 +572,7 @@
     </div>
   </section>
 
-  <footer>SchoolKit · 학교에서 바로 쓰는 수업 도구 · snackscience@naver.com<br>ⓒ snackscience. All rights reserved. · v1.7</footer>
+  <footer>SchoolKit · 학교에서 바로 쓰는 수업 도구 · snackscience@naver.com<br>ⓒ snackscience. All rights reserved. · v1.8</footer>
 </div>
 
 <div id="printArea"></div>
@@ -687,10 +714,35 @@ function showBigQR(m, url) {
   }
 }
 function printQR(m, url) {
-  $('#printArea').innerHTML = `<div class="p-qr">
-    <h1>${esc(m.title)}</h1>
-    <p>${esc(whenText(m))}${m.place ? ' · ' + esc(m.place) : ''}<br>휴대폰 카메라로 QR을 찍고 서명해 주세요</p>
-    <img src="${qrDataUrl(url)}"><div class="u">${esc(url)}</div></div>`;
+  const items = ['이름'].concat((m.fields || []).map(f => f.label).filter(Boolean)).concat(['서명']);
+  const title = m.title || '회의';
+  $('#printArea').innerHTML = `<div class="poster">
+    <div class="po-head">
+      <div class="po-label">참석 서명</div>
+      <div class="po-title${title.length > 26 ? ' long' : ''}">${esc(title)}</div>
+      <div class="po-when">${esc(whenText(m))}${m.place ? ' · ' + esc(m.place) : ''}</div>
+    </div>
+    <div class="po-body">
+      <div class="po-qr"><i class="a"></i><i class="b"></i><i class="c"></i><i class="d"></i><img src="${qrDataUrl(url)}"></div>
+      <div class="po-cta">📱 휴대폰 카메라로 <span>QR</span>을 찍어 주세요</div>
+      <div class="po-steps">
+        <div class="po-step"><b>1</b><div>카메라로<br>QR 찍기</div></div>
+        <div class="po-step"><b>2</b><div>${esc(items.slice(0, -1).join(' · '))}<br>입력하기</div></div>
+        <div class="po-step"><b>3</b><div>손가락으로<br>서명하고 제출</div></div>
+      </div>
+    </div>
+    <div class="po-privacy">
+      <h3>🔒 개인정보 안내</h3>
+      <table>
+        <tr><th>모으는 정보</th><td>${esc(items.join(', '))}</td></tr>
+        <tr><th>쓰는 곳</th><td>이 회의의 참석 확인과 참석자 명부 작성에만 쓰고, 다른 목적으로 쓰지 않습니다.</td></tr>
+        <tr><th>볼 수 있는 사람</th><td>회의를 만든 담당자만 볼 수 있습니다. 서명 화면에서는 다른 사람의 서명이 보이지 않습니다.</td></tr>
+        <tr><th>보관과 삭제</th><td>명부 정리(결재·보고)가 끝나면 담당자가 삭제합니다. 내 기록의 수정·삭제는 담당자에게 요청할 수 있습니다.</td></tr>
+      </table>
+      ${m.notice ? `<div class="po-note">담당자 안내: ${esc(m.notice)}</div>` : ''}
+    </div>
+    <div class="po-foot">QR이 안 찍히면 주소창에 입력하세요 · <span class="u">${esc(url)}</span><br>SchoolKit 서명쏙</div>
+  </div>`;
   setTimeout(() => window.print(), 150);
 }
 
