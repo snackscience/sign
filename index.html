@@ -143,6 +143,8 @@
   .qrbox{display:flex;justify-content:center;padding:16px;background:#fff;border-radius:var(--r);margin:16px auto;box-shadow:var(--sh-sm);width:max-content}
   .qrbox img,.qrbox canvas{width:180px!important;height:180px!important}
   .urlbox{display:flex;gap:6px}
+  .code-pill{display:flex;align-items:center;justify-content:center;gap:8px;margin:12px auto 0;font-size:13px;font-weight:700;color:var(--sub)}
+  .code-pill b{font-size:22px;letter-spacing:.12em;color:var(--mint);background:var(--mint-soft);padding:4px 14px;border-radius:10px}
   .urlbox input{margin:0;font-size:12px;color:var(--sub);padding:10px 12px}
   .result .row{justify-content:center}
 
@@ -545,7 +547,7 @@
     </div>
   </section>
 
-  <footer>SchoolKit · 학교에서 바로 쓰는 수업 도구 · snackscience@naver.com<br>ⓒ snackscience. All rights reserved. · v1.7</footer>
+  <footer>SchoolKit · 학교에서 바로 쓰는 수업 도구 · snackscience@naver.com<br>ⓒ snackscience. All rights reserved. · v1.8</footer>
 </div>
 
 <div id="printArea"></div>
@@ -554,8 +556,10 @@
 /* ▼▼ Apps Script 웹 앱 주소를 여기에 붙여 넣으세요 (…/exec 로 끝나는 주소) ▼▼ */
 const API_URL = 'https://script.google.com/macros/s/AKfycbx-CZRIaOHu4zAUyiuQ_OvB4jU_8k1ZdyUnnBrIj0bab0JDcu1OHvMrvv0cyMfBs_7y/exec';
 /* ▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲ */
-const MID = (new URLSearchParams(location.search).get('m') || '').replace(/[^a-z0-9]/gi, '').slice(0, 20);
-const signUrl = id => location.origin + location.pathname + '?m=' + id;
+// 서명 링크: ?3851 (숫자 입장번호) 또는 예전 방식 ?m=회의ID 둘 다 열림
+const MID = (new URLSearchParams(location.search).get('m') || (location.search.match(/^\?(\d{4,6})$/) || [])[1] || '')
+  .replace(/[^a-z0-9]/gi, '').slice(0, 20);
+const signUrl = key => location.origin + location.pathname + (/^\d{4,6}$/.test(key) ? '?' + key : '?m=' + key);
 
 /* ---------- 공통 ---------- */
 let TOKEN = '', USER = null;
@@ -1307,13 +1311,14 @@ async function createMeeting() {
   if (noOpt) return alertBox('선택지를 넣어 주세요', `「${noOpt.label}」 항목의 선택지를 쉼표로 구분해 적어 주세요.`);
   try {
     const res = await run('createMeeting', TOKEN, d);
-    const m = Object.assign({}, d, { id: res.id }); res.url = signUrl(res.id);
+    const m = Object.assign({}, d, { id: res.id, code: res.code }); res.url = signUrl(res.code || res.id);
     const box = $('#createResult');
     box.classList.remove('hidden');
     box.innerHTML = `
       <div class="ok">✓ 회의가 만들어졌어요</div>
       <h1 style="font-size:20px;margin:0">${esc(d.title)}</h1>
       <div class="muted small">${esc(whenText(d))}${d.place ? ' · ' + esc(d.place) : ''}</div>
+      ${res.code ? `<div class="code-pill">입장 번호 <b>${esc(res.code)}</b></div>` : ''}
       <div class="qrbox" id="resQR"></div>
       <div class="urlbox"><input id="resUrl" readonly value="${esc(res.url)}"><button class="sm violet" id="resCopy">복사</button></div>
       <div class="row" style="margin-top:12px">
@@ -1370,7 +1375,7 @@ async function openDetail(id) {
   box.innerHTML = '<div class="card"><div class="sk sk-line" style="width:30%"></div><div class="sk" style="height:30px;width:55%;margin:10px 0 20px"></div>'
     + '<div class="sk" style="height:44px;margin-bottom:10px"></div>'.repeat(5) + '</div>';
   try {
-    CUR = await call('getMeetingAdmin', TOKEN, id); CUR.url = signUrl(id); DFILTER = 'all';
+    CUR = await call('getMeetingAdmin', TOKEN, id); CUR.url = signUrl(CUR.meeting.code || id); DFILTER = 'all';
     renderDetail();
   } catch (e) { closeDetail(); alertBox('불러오지 못했어요', errMsg(e)); }
 }
@@ -1527,7 +1532,7 @@ async function editMeetingInfo() {
 }
 function showLinkModal(m, url) {
   const body = document.createElement('div');
-  body.innerHTML = `<div class="qrbox"></div><div class="urlbox"><input readonly value="${esc(url)}"><button class="sm violet">복사</button></div>
+  body.innerHTML = `${m.code ? `<div class="code-pill">입장 번호 <b>${esc(m.code)}</b></div>` : ''}<div class="qrbox"></div><div class="urlbox"><input readonly value="${esc(url)}"><button class="sm violet">복사</button></div>
     <div class="row" style="margin-top:12px;justify-content:center"><button class="sm primary b-big">크게 띄우기</button><button class="sm ghost b-print">QR 인쇄</button></div>`;
   makeQR($('.qrbox', body), url, 360);
   $('.urlbox button', body).onclick = () => copyText(url, $('.urlbox input', body));
