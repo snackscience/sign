@@ -309,6 +309,14 @@
   .eye.on{color:var(--mint)}
   .eye svg{width:20px;height:20px}
   .find-link{display:block;margin:14px auto 0;font-size:13px;color:var(--sub)}
+  .srv-line{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:22px;padding-top:16px;border-top:1px dashed #dfe3ee;font-size:12.5px;color:var(--sub)}
+  .srv-line .link{font-size:12.5px;font-weight:700}
+  .srv-box{background:#f4f6fb;border-radius:14px;padding:14px 16px;margin:6px 0 14px}
+  .srv-box b{color:#1e2b58}
+  .btn-a{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;font-weight:700;font-size:14px;padding:10px 16px;border-radius:12px;color:#1e2b58;background:#eef1f8}
+  .srv-input{width:100%;font-size:13px}
+  .srv-steps{margin:8px 0 12px;padding-left:20px;font-size:13.5px;line-height:1.7;color:#334}
+  .srv-err{color:#c0392b;font-size:13px;min-height:18px;margin-top:6px}
   .find-link:hover{color:var(--mint)}
   .steps{display:flex;gap:6px;margin-bottom:16px}
   .steps span{flex:1;height:4px;border-radius:999px;background:var(--soft2)}
@@ -421,6 +429,7 @@
         <button id="btnLogin" class="primary block" type="submit">로그인</button>
         <button type="button" class="link find-link" id="goFind">아이디·비밀번호를 잊었어요</button>
       </form>
+      <div class="srv-line"><span id="srvName"></span><button type="button" class="link" id="goServer">🏫 우리 학교 서버 연결</button></div>
 
       <!-- 아이디·비밀번호 찾기 -->
       <div id="fFind" class="auth-form hidden">
@@ -569,6 +578,11 @@
           <label>한 번 더<input id="newPw2" type="password" autocomplete="new-password"></label>
           <button id="btnPw" class="primary">바꾸기</button>
         </div>
+        <div class="card">
+          <h2>연결된 서버</h2><p class="desc">회의와 서명이 저장되는 곳이에요. 학교마다 자기 서버를 만들어 쓸 수 있어요.</p>
+          <div class="srv-box"><b id="srvName2"></b><div class="muted small" id="srvSub"></div></div>
+          <div class="row"><button id="btnServer2" class="ghost">서버 바꾸기</button><a class="btn-a ghost" href="setup.html" target="_blank">설치 안내 보기</a></div>
+        </div>
       </div>
     </div>
   </section>
@@ -580,21 +594,32 @@
     </div>
   </section>
 
-  <footer>SchoolKit · 학교에서 바로 쓰는 수업 도구 · snackscience@naver.com<br>ⓒ snackscience. All rights reserved. · v1.9</footer>
+  <footer>SchoolKit · 학교에서 바로 쓰는 수업 도구 · snackscience@naver.com<br>ⓒ snackscience. All rights reserved. · v2.0</footer>
 </div>
 
 <div id="printArea"></div>
 
 <script>
-/* ▼▼ Apps Script 웹 앱 주소를 여기에 붙여 넣으세요 (…/exec 로 끝나는 주소) ▼▼ */
-const API_URL = 'https://script.google.com/macros/s/AKfycbx-CZRIaOHu4zAUyiuQ_OvB4jU_8k1ZdyUnnBrIj0bab0JDcu1OHvMrvv0cyMfBs_7y/exec';
-/* ▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲ */
-const MID = (new URLSearchParams(location.search).get('m') || '').replace(/[^a-z0-9]/gi, '').slice(0, 20);
-const signUrl = id => location.origin + location.pathname + '?m=' + id;
+/* ---------- 서버(Apps Script) 선택 ----------
+   기본 서버: 율정중 서명쏙. 다른 학교는 템플릿을 복사해 자기 서버를 만들고 [우리 학교 서버 연결]에서 주소를 넣어요.
+   서명 링크에는 &s=서버ID 가 붙어서, 참석자는 그 학교 서버로 바로 연결돼요. */
+const DEFAULT_SID = 'AKfycbx-CZRIaOHu4zAUyiuQ_OvB4jU_8k1ZdyUnnBrIj0bab0JDcu1OHvMrvv0cyMfBs_7y';
+const SRVK = 'seomyeongsok_server';
+const QS = new URLSearchParams(location.search);
+const cleanSid = v => { const m = /(AKfycb[\w-]{20,})/.exec(String(v || '')); return m ? m[1] : ''; };
+const LINK_SID = cleanSid(QS.get('s'));
+const SAVED_SID = (() => { try { return cleanSid(localStorage.getItem(SRVK)); } catch (e) { return ''; } })();
+const SID = LINK_SID || SAVED_SID || DEFAULT_SID;
+const IS_DEFAULT = SID === DEFAULT_SID;
+const sidUrl = sid => 'https://script.google.com/macros/s/' + sid + '/exec';
+const API_URL = sidUrl(SID);
+const MID = (QS.get('m') || '').replace(/[^a-z0-9]/gi, '').slice(0, 20);
+const signUrl = id => location.origin + location.pathname + '?m=' + id + (IS_DEFAULT ? '' : '&s=' + SID);
+const GUIDE_URL = 'setup.html';
 
 /* ---------- 공통 ---------- */
 let TOKEN = '', USER = null;
-const TK = 'seomyeongsok_token';
+const TK = 'seomyeongsok_token' + (IS_DEFAULT ? '' : '_' + SID.slice(-10));
 // 로그인 유지: 켜면 브라우저를 닫아도 로그인 유지(localStorage), 끄면 창을 닫으면 로그아웃(sessionStorage)
 const IDK = 'seomyeongsok_id', KEEPK = 'seomyeongsok_keep';
 const ls = {
@@ -687,6 +712,62 @@ function modal({ title, body, buttons }) {
 const alertBox = (title, msg) => modal({ title, body: `<p>${esc(msg)}</p>` });
 const confirmBox = (title, msg, okLabel, okCls) => modal({ title, body: `<p>${esc(msg)}</p>`,
   buttons: [{ label: '취소', value: false }, { label: okLabel || '확인', cls: okCls || 'primary', value: true }] });
+
+/* ---------- 우리 학교 서버 연결 ---------- */
+function serverLabel() {
+  if (IS_DEFAULT) return { name: '기본 서버 (율정중 서명쏙)', sub: '율정중학교와 함께 쓰는 서버예요.' };
+  return { name: '우리 학교 서버', sub: '서버 ID …' + SID.slice(-12) + (LINK_SID && LINK_SID !== SAVED_SID ? ' (링크로 연결됨)' : '') };
+}
+function paintServer() {
+  const l = serverLabel();
+  if ($('#srvName')) $('#srvName').textContent = '연결: ' + l.name;
+  if ($('#srvName2')) $('#srvName2').textContent = l.name;
+  if ($('#srvSub')) $('#srvSub').textContent = l.sub;
+}
+async function testServer(sid) {
+  const res = await fetch(sidUrl(sid), { method: 'GET' });
+  const j = await res.json();
+  if (!j || !j.ok || !/서명쏙/.test(j.app || '')) throw new Error('서명쏙 서버가 아니에요.');
+  return j;
+}
+function openServer() {
+  const box = document.createElement('div');
+  box.innerHTML = `
+    <p style="margin:0 0 6px">우리 학교 서버를 따로 만들면 회의와 서명이 <b>우리 학교 구글 드라이브</b>에만 저장돼요.</p>
+    <ol class="srv-steps">
+      <li><a href="${GUIDE_URL}" target="_blank"><b>설치 안내</b></a>를 따라 템플릿을 복사하고 [배포]하세요. (5분)</li>
+      <li>배포할 때 나온 <b>웹 앱 주소</b>(…/exec)를 아래에 붙여 넣으세요.</li>
+    </ol>
+    <input class="srv-input" id="srvUrl" placeholder="https://script.google.com/macros/s/…/exec" autocapitalize="none" spellcheck="false">
+    <div class="srv-err" id="srvErr"></div>
+    <p class="muted small" style="margin:8px 0 0">지금 연결: ${esc(serverLabel().name)}</p>`;
+  const btns = [{ label: '닫기', value: null }];
+  if (!IS_DEFAULT || SAVED_SID) btns.push({ label: '기본 서버로', value: 'reset' });
+  btns.push({ label: '연결하기', cls: 'primary', value: 'save' });
+  // 연결하기는 확인 후 닫히도록 직접 처리
+  const p = modal({ title: '🏫 우리 학교 서버 연결', body: box, buttons: btns });
+  setTimeout(() => {
+    const saveBtn = Array.from(document.querySelectorAll('.modal .actions button')).find(b => b.textContent === '연결하기');
+    if (!saveBtn) return;
+    saveBtn.onclick = async () => {
+      const sid = cleanSid($('#srvUrl').value);
+      const err = $('#srvErr');
+      if (!sid) { err.textContent = '…/exec 로 끝나는 웹 앱 주소를 붙여 넣어 주세요.'; return; }
+      saveBtn.disabled = true; saveBtn.textContent = '확인 중…'; err.textContent = '';
+      try {
+        await testServer(sid);
+        try { sid === DEFAULT_SID ? localStorage.removeItem(SRVK) : localStorage.setItem(SRVK, sid); } catch (e) {}
+        location.href = location.pathname;
+      } catch (e) {
+        err.textContent = '연결하지 못했어요. 배포할 때 [액세스 권한: 모든 사용자]로 했는지, 주소가 맞는지 확인해 주세요.';
+        saveBtn.disabled = false; saveBtn.textContent = '연결하기';
+      }
+    };
+  }, 0);
+  p.then(v => {
+    if (v === 'reset') { try { localStorage.removeItem(SRVK); } catch (e) {} location.href = location.pathname; }
+  });
+}
 
 function makeQR(el, text, size) {
   el.innerHTML = '';
@@ -1729,6 +1810,9 @@ async function init() {
   $('#btnEmail').onclick = saveEmail;
   $$('.seg button').forEach(b => b.onclick = () => setAuthMode(b.dataset.mode));
   $('#btnLock').onclick = logout;
+  paintServer();
+  $('#goServer').onclick = openServer;
+  $('#btnServer2').onclick = openServer;
   $('#btnLogout2').onclick = logout;
   $$('.tabs button').forEach(b => b.onclick = () => showTab(b.dataset.tab));
   $('#cDate').value = today();

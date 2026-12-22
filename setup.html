@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>서명쏙 · 우리 학교 서버 만들기</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+  :root{--navy:#1e2b58;--navy-d:#141d3d;--gold:#a8843a;--gold-l:#f6efe0;--bg:#f5f6fa;--ink:#1a2140;--sub:#5d6680;--line:#e4e7f0}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Pretendard,-apple-system,sans-serif;background:var(--bg);color:var(--ink);line-height:1.65;-webkit-font-smoothing:antialiased}
+  a{color:var(--navy)}
+  .hero{background:linear-gradient(135deg,var(--navy-d),var(--navy));color:#fff;padding:54px 20px 70px;text-align:center;position:relative;overflow:hidden}
+  .hero:after{content:"";position:absolute;inset:auto -10% -60% -10%;height:140px;background:var(--bg);border-radius:50% 50% 0 0}
+  .brand{display:inline-flex;align-items:center;gap:10px;font-weight:800;letter-spacing:.5px;font-size:14px;color:#d9c79f}
+  .brand i{width:30px;height:30px;border-radius:9px;background:var(--gold);display:grid;place-items:center;font-style:normal}
+  .hero h1{font-size:clamp(26px,5vw,38px);margin:14px 0 10px;letter-spacing:-.5px}
+  .hero p{margin:0 auto;max-width:560px;color:#c9cfe3;font-size:16px}
+  .chips{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:20px}
+  .chip{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);padding:6px 12px;border-radius:99px;font-size:13px}
+  main{max-width:760px;margin:-34px auto 60px;padding:0 18px;position:relative;z-index:1}
+  .card{background:#fff;border-radius:22px;padding:26px 26px;box-shadow:0 6px 24px rgba(20,29,61,.07);margin-bottom:16px}
+  .why{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+  .why div{background:var(--bg);border-radius:16px;padding:16px}
+  .why b{display:block;font-size:15px;margin-bottom:4px}
+  .why span{font-size:13.5px;color:var(--sub)}
+  @media(max-width:640px){.why{grid-template-columns:1fr}}
+  .step{display:grid;grid-template-columns:44px 1fr;gap:16px}
+  .num{width:44px;height:44px;border-radius:14px;background:var(--navy);color:#fff;font-weight:800;font-size:18px;display:grid;place-items:center}
+  .step h2{font-size:19px;margin:8px 0 6px;letter-spacing:-.3px}
+  .step p{margin:0 0 10px;color:#38405c}
+  .btn{display:inline-flex;align-items:center;gap:8px;background:var(--gold);color:#fff;text-decoration:none;font-weight:800;padding:14px 22px;border-radius:14px;font-size:16px;box-shadow:0 6px 16px rgba(168,132,58,.35);transition:transform .15s}
+  .btn:hover{transform:translateY(-2px)}
+  .btn.navy{background:var(--navy);box-shadow:0 6px 16px rgba(30,43,88,.3)}
+  .mock{background:#f8f9fc;border:1px solid var(--line);border-radius:14px;padding:14px 16px;font-size:14px;margin:10px 0}
+  .mock .row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px dashed var(--line)}
+  .mock .row:last-child{border-bottom:0}
+  .mock .lab{color:var(--sub)}
+  .pick{background:#fff;border:2px solid var(--gold);border-radius:10px;padding:4px 10px;font-weight:800;color:var(--navy)}
+  .kbd{display:inline-block;background:#eef1f8;border-radius:7px;padding:1px 8px;font-weight:700;color:var(--navy);font-size:14px;white-space:nowrap}
+  .warn{background:var(--gold-l);border-radius:14px;padding:14px 16px;font-size:14px;color:#5a4620;margin:10px 0}
+  .warn b{color:#3d2f12}
+  .flow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0 10px}
+  .flow .arr{color:var(--gold);font-weight:800}
+  .tip{font-size:13.5px;color:var(--sub)}
+  .faq h3{font-size:16px;margin:16px 0 4px}
+  .faq p{margin:0;color:#38405c;font-size:14.5px}
+  footer{text-align:center;color:var(--sub);font-size:13px;padding:10px 0 40px}
+  code{background:#eef1f8;border-radius:6px;padding:1px 6px;font-size:13px}
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="brand"><i>✍️</i>SCHOOLKIT · 서명쏙</div>
+  <h1>우리 학교 서명쏙 서버 만들기</h1>
+  <p>5분이면 끝나요. 우리 학교 회의 명부와 서명이 <b style="color:#fff">우리 구글 드라이브에만</b> 저장돼요.</p>
+  <div class="chips"><span class="chip">💸 무료</span><span class="chip">🔒 데이터는 내 드라이브에</span><span class="chip">🧩 코딩 몰라도 OK</span></div>
+</header>
+
+<main>
+  <section class="card">
+    <div class="why">
+      <div><b>📁 내 시트가 서버</b><span>복사한 구글 시트 하나가 우리 학교 명부 저장소가 돼요.</span></div>
+      <div><b>🌐 화면은 그대로</b><span>서명쏙 화면은 같이 쓰고, 연결할 서버만 우리 것으로 바꿔요.</span></div>
+      <div><b>🔗 링크·QR 자동</b><span>회의를 만들면 우리 서버로 연결되는 링크와 QR이 만들어져요.</span></div>
+    </div>
+  </section>
+
+  <section class="card step">
+    <div class="num">1</div>
+    <div>
+      <h2>템플릿 복사하기</h2>
+      <p>학교에서 쓸 구글 계정으로 로그인한 상태에서 아래 버튼을 누르고 <span class="kbd">사본 만들기</span>를 누르세요.</p>
+      <a class="btn" href="https://docs.google.com/spreadsheets/d/12TWmELquA7hNMf09m-SsulHY-oiK5z19b0DBRpUuOfM/copy" target="_blank">📄 서명쏙 템플릿 복사하기</a>
+      <p class="tip" style="margin-top:10px">시트와 서버 코드(Apps Script)가 함께 복사돼요. 사본 이름은 자유롭게 바꿔도 돼요.</p>
+    </div>
+  </section>
+
+  <section class="card step">
+    <div class="num">2</div>
+    <div>
+      <h2>Apps Script 열고 [새 배포]</h2>
+      <div class="flow"><span class="kbd">확장 프로그램</span><span class="arr">→</span><span class="kbd">Apps Script</span><span class="arr">→</span><span class="kbd">배포</span>(오른쪽 위 파란 버튼)<span class="arr">→</span><span class="kbd">새 배포</span></div>
+      <p>코드는 이미 들어 있어요. 아무것도 고치지 않아도 돼요.</p>
+    </div>
+  </section>
+
+  <section class="card step">
+    <div class="num">3</div>
+    <div>
+      <h2>웹 앱으로 설정하기</h2>
+      <p>왼쪽 <b>톱니바퀴(유형 선택)</b> → <span class="kbd">웹 앱</span>을 고르고, 아래처럼 맞추세요.</p>
+      <div class="mock">
+        <div class="row"><span class="lab">설명</span><span>(비워도 돼요)</span></div>
+        <div class="row"><span class="lab">다음 사용자 인증 정보로 실행</span><span class="pick">나</span></div>
+        <div class="row"><span class="lab">액세스 권한이 있는 사용자</span><span class="pick">모든 사용자</span></div>
+      </div>
+      <div class="warn">⚠️ <b>액세스 권한은 꼭 「모든 사용자」</b>로 해 주세요. 그래야 참석자가 로그인 없이 QR로 서명할 수 있어요.</div>
+    </div>
+  </section>
+
+  <section class="card step">
+    <div class="num">4</div>
+    <div>
+      <h2>[배포] → 권한 허용</h2>
+      <div class="flow"><span class="kbd">배포</span><span class="arr">→</span><span class="kbd">액세스 승인</span><span class="arr">→</span>내 구글 계정 선택</div>
+      <p>‘Google에서 확인하지 않은 앱’ 화면이 나오면 당황하지 마세요.</p>
+      <div class="flow"><span class="kbd">고급</span><span class="arr">→</span><span class="kbd">서명쏙(으)로 이동(안전하지 않음)</span><span class="arr">→</span><span class="kbd">허용</span></div>
+      <p class="tip">내가 복사한 내 스크립트라서 구글이 따로 심사하지 않았다는 뜻이에요. 이 스크립트는 복사한 시트와 비밀번호 찾기 메일 보내기에만 쓰여요.</p>
+    </div>
+  </section>
+
+  <section class="card step">
+    <div class="num">5</div>
+    <div>
+      <h2>웹 앱 주소 복사 → 서명쏙에 연결</h2>
+      <p>배포가 끝나면 나오는 <b>웹 앱 URL</b>(<code>…/exec</code>로 끝나는 주소)을 <span class="kbd">복사</span>하세요.</p>
+      <p>서명쏙 로그인 화면 아래 <span class="kbd">🏫 우리 학교 서버 연결</span>을 누르고 주소를 붙여 넣으면 끝!</p>
+      <a class="btn navy" href="./" target="_blank">✍️ 서명쏙 열기</a>
+    </div>
+  </section>
+
+  <section class="card step">
+    <div class="num">6</div>
+    <div>
+      <h2>회원가입하고 시작</h2>
+      <p>연결한 뒤 <b>회원가입</b>을 하면 바로 회의를 만들 수 있어요. 같은 학교 선생님들은 <b>같은 서버</b>에 각자 가입하면 되고, 각자 자기 회의만 보여요.</p>
+      <p class="tip">같은 학교 선생님께는 서버 주소를 알려 주세요. 각자 서명쏙에서 [우리 학교 서버 연결]에 붙여 넣으면 돼요.</p>
+    </div>
+  </section>
+
+  <section class="card faq">
+    <h2 style="margin:0 0 4px;font-size:19px">자주 묻는 질문</h2>
+    <h3>우리 학교 선생님만 가입하게 할 수 있나요?</h3>
+    <p>네. Apps Script 9번째 줄 <code>const SIGNUP_CODE = '';</code>의 따옴표 안에 가입 코드를 넣고 저장한 뒤, 아래 [새 버전 배포]를 하세요. 그러면 가입할 때 그 코드를 물어봐요.</p>
+    <h3>코드를 고친 뒤에는 어떻게 하나요? (새 버전 배포)</h3>
+    <p><span class="kbd">배포</span> → <span class="kbd">배포 관리</span> → 연필 ✏️ → 버전 <span class="kbd">새 버전</span> → <span class="kbd">배포</span>. 이렇게 해야 주소가 바뀌지 않아요. [새 배포]를 다시 누르면 주소가 새로 생겨서 서명쏙에 다시 연결해야 해요.</p>
+    <h3>비밀번호를 잊으면요?</h3>
+    <p>가입할 때 적은 이메일로 인증번호를 받아 다시 정할 수 있어요. 메일은 서버를 만든 계정 이름으로 나가요.</p>
+    <h3>서명 기록은 어디서 보나요?</h3>
+    <p>서명쏙 [명부 보관함]에서 보고 인쇄할 수 있어요. 복사한 구글 시트의 「서명기록」 탭에도 저장돼요. 시트를 지우면 기록도 사라지니 조심하세요.</p>
+    <h3>원래(율정중) 서버로 돌아가려면요?</h3>
+    <p>[우리 학교 서버 연결] 창에서 <span class="kbd">기본 서버로</span>를 누르면 돼요.</p>
+  </section>
+</main>
+<footer>SchoolKit · 학교에서 바로 쓰는 수업 도구 · snackscience@naver.com<br>ⓒ snackscience. All rights reserved.</footer>
+</body>
+</html>
