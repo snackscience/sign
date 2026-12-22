@@ -316,6 +316,10 @@
   .hint{font-size:13px;color:var(--ink2);background:var(--soft);border-radius:var(--r-sm);padding:12px 14px;margin:0 0 16px;line-height:1.6}
   .warn-box{background:var(--gold-soft);color:#6b5220;border-radius:var(--r-sm);padding:12px 14px;font-size:13px;margin-top:14px;line-height:1.6}
 
+  .remember{display:flex;justify-content:space-between;gap:10px;margin:-2px 0 4px;flex-wrap:wrap}
+  .chk{display:inline-flex;align-items:center;gap:7px;margin:0;font-size:13px;font-weight:600;color:var(--ink2);cursor:pointer;user-select:none}
+  .chk input{width:17px;height:17px;margin:0;accent-color:var(--mint);box-shadow:none;cursor:pointer}
+
   /* 계정 */
   .auth{text-align:left}
   .auth .lock,.auth h1,.auth #authDesc{text-align:center}
@@ -410,6 +414,10 @@
       <form id="fLogin" class="auth-form" autocomplete="on" onsubmit="return false">
         <label>아이디<input id="lId" autocomplete="username" autocapitalize="none" spellcheck="false"></label>
         <label>비밀번호<input id="lPw" type="password" autocomplete="current-password"></label>
+        <div class="remember">
+          <label class="chk"><input type="checkbox" id="rememberId" checked><span>아이디 저장</span></label>
+          <label class="chk"><input type="checkbox" id="keepLogin" checked><span>로그인 상태 유지</span></label>
+        </div>
         <button id="btnLogin" class="primary block" type="submit">로그인</button>
         <button type="button" class="link find-link" id="goFind">아이디·비밀번호를 잊었어요</button>
       </form>
@@ -572,7 +580,7 @@
     </div>
   </section>
 
-  <footer>SchoolKit · 학교에서 바로 쓰는 수업 도구 · snackscience@naver.com<br>ⓒ snackscience. All rights reserved. · v1.8</footer>
+  <footer>SchoolKit · 학교에서 바로 쓰는 수업 도구 · snackscience@naver.com<br>ⓒ snackscience. All rights reserved. · v1.9</footer>
 </div>
 
 <div id="printArea"></div>
@@ -587,10 +595,29 @@ const signUrl = id => location.origin + location.pathname + '?m=' + id;
 /* ---------- 공통 ---------- */
 let TOKEN = '', USER = null;
 const TK = 'seomyeongsok_token';
-const store = {
-  get() { try { return localStorage.getItem(TK) || ''; } catch (e) { return ''; } },
-  set(v) { try { v ? localStorage.setItem(TK, v) : localStorage.removeItem(TK); } catch (e) {} }
+// 로그인 유지: 켜면 브라우저를 닫아도 로그인 유지(localStorage), 끄면 창을 닫으면 로그아웃(sessionStorage)
+const IDK = 'seomyeongsok_id', KEEPK = 'seomyeongsok_keep';
+const ls = {
+  get(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } },
+  set(k, v) { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch (e) {} }
 };
+const store = {
+  get() { try { return localStorage.getItem(TK) || sessionStorage.getItem(TK) || ''; } catch (e) { return ''; } },
+  set(v) {
+    try {
+      localStorage.removeItem(TK); sessionStorage.removeItem(TK);
+      if (v) (ls.get(KEEPK) === 'off' ? sessionStorage : localStorage).setItem(TK, v);
+    } catch (e) {}
+  }
+};
+// 브라우저 비밀번호 저장 창 띄우기 (비밀번호는 브라우저가 보관, 서명쏙에는 저장하지 않음)
+function offerSavePassword(id, pw, name) {
+  try {
+    if (window.PasswordCredential && navigator.credentials && id && pw) {
+      navigator.credentials.store(new PasswordCredential({ id, password: pw, name: name || id })).catch(() => {});
+    }
+  } catch (e) {}
+}
 const $ = (s, el) => (el || document).querySelector(s);
 const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -983,12 +1010,23 @@ function logout() {
   $$('input.pwshow, .pw-wrap input').forEach(i => { i.value = ''; });
   $$('.eye.on').forEach(b => b.click());
   show('v-login'); setAuthMode('login');
+  fillSavedId();
+}
+function fillSavedId() {
+  const sid = ls.get(IDK);
+  $('#rememberId').checked = !!sid || !ls.get(IDK + '_off');
+  $('#lId').value = sid || '';
+  $('#keepLogin').checked = ls.get(KEEPK) !== 'off';
+  setTimeout(() => (sid ? $('#lPw') : $('#lId')).focus(), 50);
 }
 async function login() {
   const id = $('#lId').value.trim(), pw = $('#lPw').value;
   if (!id || !pw) return alertBox('아이디와 비밀번호를 넣어 주세요', '둘 다 필요해요.');
   try {
+    ls.set(KEEPK, $('#keepLogin').checked ? '' : 'off');
     const r = await run('login', id, pw);
+    ls.set(IDK, $('#rememberId').checked ? r.user.id : '');
+    offerSavePassword(r.user.id, pw, r.user.name);
     $('#lPw').value = '';
     enter(r.token, r.user);
   } catch (e) { alertBox('로그인하지 못했어요', errMsg(e)); }
@@ -1003,6 +1041,8 @@ async function signup() {
   if (d.pw !== $('#sPw2').value) return alertBox('비밀번호가 서로 달라요', '두 칸에 같은 비밀번호를 넣어 주세요.');
   try {
     const r = await run('signup', d);
+    ls.set(IDK, r.user.id);
+    offerSavePassword(r.user.id, d.pw, r.user.name);
     $('#sPw').value = $('#sPw2').value = '';
     toast(`${r.user.name} 선생님, 환영해요!`);
     enter(r.token, r.user);
@@ -1030,6 +1070,8 @@ async function findReset() {
   if (pw !== $('#fPw2').value) return alertBox('비밀번호가 서로 달라요', '두 칸에 같은 비밀번호를 넣어 주세요.');
   try {
     const r = await run('resetPassword', id, code, pw);
+    ls.set(IDK, r.user.id);
+    offerSavePassword(r.user.id, pw, r.user.name);
     ['fCode', 'fPw', 'fPw2'].forEach(x => $('#' + x).value = '');
     toast('비밀번호를 바꿨어요. 환영해요!');
     enter(r.token, r.user);
@@ -1657,6 +1699,7 @@ async function changePw() {
   try {
     const r = await run('changePassword', TOKEN, $('#oldPw').value, a);
     TOKEN = r.token; store.set(r.token);
+    if (USER) offerSavePassword(USER.id, a, USER.name);
     $('#oldPw').value = $('#newPw').value = $('#newPw2').value = ''; toast('비밀번호를 바꿨어요');
   }
   catch (e) { alertBox('바꾸지 못했어요', errMsg(e)); }
@@ -1677,6 +1720,7 @@ async function init() {
   $('#fLogin').onsubmit = e => { e.preventDefault(); login(); };
   $('#fSignup').onsubmit = e => { e.preventDefault(); signup(); };
   addEyes();
+  $('#rememberId').onchange = e => { if (!e.target.checked) { ls.set(IDK, ''); ls.set(IDK + '_off', '1'); } else ls.set(IDK + '_off', ''); };
   $('#goFind').onclick = () => { $('#fEmail').value = ''; setAuthMode('find'); };
   $('#backLogin').onclick = () => setAuthMode('login');
   $('#find1').onsubmit = e => { e.preventDefault(); findSend(); };
@@ -1723,6 +1767,7 @@ async function init() {
     if (ok) return;
   }
   show('v-login'); setAuthMode('login');
+  fillSavedId();
 }
 init();
 </script>
